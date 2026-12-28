@@ -37,6 +37,7 @@ class Game:
     pool: str
     white: Side
     black: Side
+    archive: str = ""
 
     @property
     def key(self) -> Key:
@@ -44,7 +45,7 @@ class Game:
 
     @property
     def month(self) -> str:
-        return utc(self.end)[:7].replace("-", "/")
+        return self.archive or utc(self.end)[:7].replace("-", "/")
 
     @property
     def players(self) -> tuple[Player, Player]:

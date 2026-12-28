@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_left
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any, Protocol
@@ -25,6 +25,7 @@ class Seed:
     rating: int
     after: Key
     assumed: bool
+    month: str
 
     @property
     def label(self) -> str:
@@ -97,7 +98,13 @@ class History:
             if g is None or g.end > self.until:
                 continue
             if g.month != month:
-                raise Gap(f"Game outside archive month {g.url}")
+                boundary = month_start(g.month)
+                if g.end - boundary >= 86400 or utc(boundary - 1)[:7].replace("-", "/") != month:
+                    raise Gap(f"Game outside archive month {g.url}")
+                self.notes.add(
+                    f"UTC month boundary in {month}. Preserved archive labels and sorted by finish time."
+                )
+                g = replace(g, archive=month)
             before = self.known.get(g.url)
             if before and (
                 before.end != g.end
@@ -160,10 +167,10 @@ class History:
         elif name in self.assumptions:
             rating = self.assumptions[name]
             self.used_assumptions.add((p.name, rating))
-            return Seed(p, rating, (first.end, ""), True)
+            return Seed(p, rating, (first.end, ""), True, first.month)
         else:
             anchor = first
-        return Seed(p, anchor.side(p).post, anchor.key, False)
+        return Seed(p, anchor.side(p).post, anchor.key, False, anchor.month)
 
     def previous(self, p: Player, at: Game) -> Game | None:
         """Locate a same-class predecessor. Confirm that the shared game is present."""

@@ -63,3 +63,25 @@ def test_split_conservation(a, b, c, d, q):
     assert x.sent + x.burned == pytest.approx(q * sender.loss)
     assert x.sent <= receiver.gain + 1e-8
     assert split(sender, receiver, a).sent + x.minted == receiver.gain
+
+
+def test_utc_spillover_stays_in_source_archive():
+    from ghostelo.backward import ancestry
+    from ghostelo.forward import trace
+
+    w = World({"Ada": 100, "Bob": 100})
+    feb = T0 + 31 * 86400
+    w.play("Ada", "Bob", 10, -10, feb + 60)
+    w.play("Ada", "Bob", -5, 5, feb + 36000)
+    for user in w.initial:
+        early = endpoint(user, "/games/2024/01")
+        late = endpoint(user, "/games/2024/02")
+        w.records[early] = {"games": [w.records[late]["games"].pop(0)]}
+        w.records[endpoint(user, "/games/archives")]["archives"].insert(0, early)
+    h = History(w.source(), "rapid", feb + 40000, w.initial)
+    seed = h.seed("Ada")
+    assert seed.month == "2024/01"
+    out = trace(h, seed)
+    assert len(out.steps) == 2 and out.ratings[seed.root] == 105
+    assert ancestry(h, seed).current == 105
+    assert h.seed("Ada", 1).rating == 110

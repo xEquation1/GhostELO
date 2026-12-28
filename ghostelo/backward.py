@@ -10,7 +10,7 @@ from itertools import count
 from .api import Exhausted, Gap
 from .history import History, Seed
 from .ledger import Change
-from .model import Game, Player, utc
+from .model import Game, Player
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ class Ancestry:
 
 def latest(h: History, seed: Seed) -> Game | None:
     for month in reversed(h.months(seed.root.name)):
-        if month < utc(seed.after[0])[:7].replace("-", "/"):
+        if month < seed.month:
             break
         games = h.page(seed.root, month)
         if games:
@@ -142,7 +142,22 @@ def ancestry(h: History, seed: Seed, branches: int = 20) -> Ancestry:
                     out.direct.append(part)
                 heapq.heappush(queue, (-contribution, next(serial), part, entry))
 
-    walk(root, final, float(out.current), ())
+    # Leave room for earlier origins even on accounts with hundreds of direct donors.
+    budget = h.source.budget
+    original_limit = budget.limit
+    reserve = (
+        (budget.limit - budget.used) // 3 if branches and budget.limit - budget.used >= 12 else 0
+    )
+    budget.limit -= reserve
+    try:
+        walk(root, final, float(out.current), ())
+    finally:
+        budget.limit = original_limit
+    if reserve and queue and out.stopped.startswith("Request "):
+        h.notes.add(
+            "Direct sources partially resolved. One third of the ancestry budget was reserved for earlier origins."
+        )
+        out.stopped = ""
     while queue and len(out.expanded) < branches and not out.stopped:
         _, _, part, entry = heapq.heappop(queue)
         out.expanded.append(part)

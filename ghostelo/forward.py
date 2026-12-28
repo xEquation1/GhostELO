@@ -159,7 +159,7 @@ def trace(h: History, seed: Seed, epsilon: float = 0.01) -> Forward:
             enqueue(p, g.month, g.key)
 
     try:
-        enqueue(root, utc(seed.after[0])[:7].replace("-", "/"), seed.after)
+        enqueue(root, seed.month, seed.after)
         while queue:
             key, _, player, game = heapq.heappop(queue)
             if game is not None:
