@@ -1,13 +1,219 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GhostELO · Follow your rating</title>
-<style>
-*{box-sizing:border-box}body{background:#f3f6f3;color:#123a32;font:15px/1.55 system-ui,sans-serif;margin:0}main,header{width:min(1060px,94%);margin:auto}header,nav,.flex{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between;padding:26px 0}strong{font-size:24px;letter-spacing:-1px}em{font-style:normal;color:#09805e}h1,h2,p{margin:0 0 8px}h1{font-size:clamp(27px,4vw,46px);letter-spacing:-1.5px}h2{letter-spacing:-.6px;font-size:21px}section,form,article{border:1px solid #dbe6e0;border-radius:18px;background:white;padding:22px;margin-bottom:16px}button,input,select{font:inherit;border-radius:9px;border:1px solid #ceded6;background:white;padding:10px 13px;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#16846b}button:disabled{opacity:.6}button.active,#run{background:#096d57;color:white}label,small,p,footer{color:#526e64;font-size:13px}label{display:grid;gap:5px;flex:1;min-width:115px}input,select{width:100%;font-size:16px}form .flex{align-items:end}#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}article:first-child{background:#103f35;color:#fff}article b{display:block;font-size:clamp(22px,3vw,34px);letter-spacing:-1px}nav{margin:4px 0 16px;gap:6px}nav button{padding:8px 13px}a{color:#08745d}footer{margin-bottom:32px}.scroll{overflow:auto;max-height:440px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e4eee8}th{position:sticky;top:0;background:#f1f5f1}details{margin-top:12px}summary{cursor:pointer;color:#08745d}#status{margin-top:12px}#filter{margin:14px 0;max-width:350px}#tag{font-size:11px;color:#11785e;text-transform:uppercase;font-weight:700;letter-spacing:1.5px}#summary{margin-bottom:18px}.chart{width:100%;display:block} [hidden]{display:none!important}@media(max-width:690px){#cards{grid-template-columns:1fr 1fr;gap:8px}article{margin:0}section,article,form{padding:14px}nav{margin-top:15px}header{padding:14px 0}button{font-size:13px}#run{width:100%}}
-</style>
-<header><strong>♟ Ghost<em>ELO</em></strong><a href="https://github.com/xEquation1/GhostELO">Python edition ↗</a></header>
-<main><form id="form"><div class="flex"><label>Chess.com player<input id="user" required placeholder="Username" pattern="[A-Za-z0-9_\-]{1,80}"></label><label>Time class<select id="pool"><option>rapid</option><option>blitz</option><option>bullet</option><option>daily</option></select></label><label>Recent games<input id="count" type="number" min="1" max="500" value="10"></label><button id="run">Trace my points →</button></div>
-<details><summary>Trace settings</summary><div class="flex"><label>Transfer cutoff ε<input type="number" id="epsilon" min="0" step="any" value="1"></label><label>Request budget<input type="number" id="budget" min="2" max="250" value="40"></label></div><p>Each run starts after the preceding rated standard game. If there is no earlier game, the first recorded post becomes the opening. Requests go directly to Chess.com.</p></details>
-<div class="flex" id="status"><button type="button" id="demo">Load saved replay</button><small id="msg" role="status"></small></div></form>
-<div id="report" hidden><div id="tag"></div><h1 id="name"></h1><p id="summary"></p><div id="cards"></div>
-<nav><button class="active">Holders</button><button>My ancestry</button><button>Timeline</button><button>Game log</button></nav>
-<section><h2 id="heading"></h2><p id="hint"></p><div class="frame"></div><div id="chart"></div><select id="filter" aria-label="Filter games"></select><div class="scroll"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div></section></div>
-<footer>GhostELO models how points might move. Chess.com does not track ownership. Holdings are lower bounds given the published rating changes. Browser mode covers recent games and direct ancestry. The Python edition adds recursive ancestry, forecasts and persistent caching.</footer></main>
-<script type="module" src="./app.js"></script></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GhostELO — Chess rating ledger</title>
+    <meta
+      name="description"
+      content="Trace your Chess.com rating history, follow points through opponents and explore the origins of your current rating."
+    />
+    <link rel="stylesheet" href="./style.css?v=3" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap between">
+        <strong
+          ><svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true">
+            <path
+              fill="#dcf6aa"
+              d="M2 33V17Q2 3 16 3T30 17V33L23 29 16 33 9 29Z"
+            />
+            <path
+              stroke="#123d34"
+              stroke-width="3.6"
+              stroke-linecap="round"
+              d="M11 15v4m10-4v4"
+            /></svg
+          >GhostELO</strong
+        >
+        <div class="row">
+          <button id="replay">Saved replay</button
+          ><button id="sample">Practice world</button
+          ><a
+            href="https://github.com/xEquation1/GhostELO"
+            aria-label="Source code"
+            >GitHub</a
+          >
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <form id="search">
+        <div class="controls">
+          <label
+            >Chess.com username<input
+              id="user"
+              required
+              autocomplete="off"
+              maxlength="80"
+              pattern="[A-Za-z0-9_\-]+"
+              placeholder="Enter a player"
+          /></label>
+          <label
+            >Time class<select id="pool">
+              <option>Rapid</option>
+              <option>Blitz</option>
+              <option>Bullet</option>
+              <option>Daily</option>
+            </select></label
+          >
+          <label
+            >History<select id="scope">
+              <option>Entire history</option>
+              <option>Recent games</option>
+            </select></label
+          >
+          <button
+            type="button"
+            id="settings"
+            aria-expanded="false"
+            aria-controls="options"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <path d="M2 6h4m4 0h8M2 14h9m4 0h3" />
+              <circle cx="8" cy="6" r="2" />
+              <circle cx="13" cy="14" r="2" /></svg
+            >Settings
+          </button>
+          <button class="primary" id="run">Trace points →</button>
+        </div>
+        <div id="options" hidden>
+          <div class="grid">
+            <label id="first"
+              >Assumed first rating<input
+                id="rating"
+                type="number"
+                min="1"
+                max="10000"
+                placeholder="Unknown"
+            /></label>
+            <label id="recent" hidden
+              >Games<input id="count" type="number" value="100" min="1"
+            /></label>
+            <label>Through date (UTC)<input id="until" type="date" /></label>
+            <label
+              >Transfer cutoff (ε)<input
+                id="epsilon"
+                type="number"
+                step="any"
+                min="0"
+                value="1"
+                required
+            /></label>
+            <label
+              >Forward requests<input
+                id="limit"
+                type="number"
+                value="100"
+                min="2"
+                required
+            /></label>
+            <label
+              >Extra ancestry requests<input
+                id="extra"
+                type="number"
+                value="50"
+                min="0"
+                required
+            /></label>
+            <label
+              >Donor branches<input
+                id="branches"
+                type="number"
+                value="20"
+                min="0"
+                required
+            /></label>
+          </div>
+          <p>
+            Leave the opening blank to start after the first rated standard
+            game. Smaller cutoffs follow more players. Set donor branches to
+            zero for direct sources only.
+          </p>
+          <details>
+            <summary>Other starting ratings and cached archives</summary>
+            <label
+              >Assumptions, one per line<textarea
+                id="assumptions"
+                placeholder="username=rating"
+              ></textarea>
+            </label>
+            <div class="row">
+              <label
+                ><input id="refresh" type="checkbox" /> Refresh cached
+                pages</label
+              ><button type="button" id="clear">Clear stored games</button>
+            </div>
+            <p>
+              Public archives are cached on this device for five minutes for
+              active months and indexes, one day for older games. Traces run
+              here with Python loaded from jsDelivr. No Chess.com login needed.
+            </p>
+          </details>
+        </div>
+      </form>
+      <div class="between" id="busy" hidden>
+        <span id="msg" role="status"></span><button id="cancel">Stop</button>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="report" hidden>
+        <div class="between intro">
+          <div>
+            <div id="context"></div>
+            <h1 id="name"></h1>
+            <div id="range"></div>
+          </div>
+          <div id="score"></div>
+        </div>
+        <div id="notice" hidden></div>
+        <div id="totals"></div>
+        <nav aria-label="Ledger views">
+          <button>Point flow</button><button>Network</button
+          ><button>My ancestry</button><button>Timeline</button
+          ><button>Forecast</button><button>Sensitivity</button
+          ><button>Game log</button>
+        </nav>
+        <section>
+          <div class="between">
+            <h2 id="heading"></h2>
+            <div class="row" id="actions"></div>
+          </div>
+          <p id="hint"></p>
+          <div id="visual"></div>
+          <div class="frame"></div>
+          <div id="below"></div>
+          <div class="between evidence">
+            <h3 id="evidence"></h3>
+            <div class="row">
+              <select id="filter" aria-label="Filter game evidence"></select
+              ><button id="csv">Export CSV</button>
+            </div>
+          </div>
+          <div id="games"></div>
+          <button id="more">Show more games</button>
+        </section>
+        <details class="notes">
+          <summary>Trace details and data checks</summary>
+          <div id="notes"></div>
+        </details>
+      </div>
+      <footer>
+        GhostELO models exchanges of rating points. Chess.com does not track
+        point ownership. Holdings are lower bounds for the history reached under
+        these assumptions.
+        <a href="https://github.com/xEquation1/GhostELO/blob/main/docs/model.md"
+          >Read the maths ↗</a
+        >
+      </footer>
+    </main>
+    <script type="module" src="./app.js?v=3"></script>
+  </body>
+</html>

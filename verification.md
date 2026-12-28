@@ -29,3 +29,9 @@ building the tracer. They are a sample. The client also validates each new page.
   historic account behaves this way. Never backfill a prior using Elo tags.
   Rate limiting, disappearing records and redirects are tested by simulation.
   We did not deliberately cause a rate limit.
+
+### Full-history boundary check
+
+Through 27 December 2026 the 22 published xEquation months contained 971 rated standard rapid games. The [November archive](https://api.chess.com/pub/player/xequation/games/2026/11) included games 188430259942 and 188430305232 with end times of 07:03:35 and 07:07:38 UTC on 1 December. The reader retains the source month for predecessor lookup and uses UTC for ordering. It flags such a one-day boundary spill. A wider mismatch stops that page. The first observed post was 565. With no assumed opening this gives one recorded anchor plus 970 later changes, ending at 833 in this sample.
+
+A 28 December refresh added four rapid games, so the same browser build processed 975 recorded games and plotted 974 changes. The test served recorded API responses to a Chromium worker with a 23-request forward cap and 15 extra ancestry requests. As expected, the root timeline was complete, the holder timeline paused on the first unknown recipient and one earlier donor history expanded. This is a coverage check, not a claim to have mapped the whole transfer graph.
